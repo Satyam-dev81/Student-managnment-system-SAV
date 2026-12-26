@@ -1,0 +1,285 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Student Management System</title>
+
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+
+      body {
+        font-family: Arial, sans-serif;
+        background: #f1f5f9;
+        margin: 0;
+      }
+
+      header {
+        background: #1e3a8a;
+        color: white;
+        padding: 22px;
+        text-align: center;
+      }
+
+      .container {
+        max-width: 1000px;
+        margin: 25px auto;
+        padding: 20px;
+      }
+
+      .card {
+        background: white;
+        padding: 20px;
+        border-radius: 10px;
+        margin-bottom: 20px;
+        box-shadow: 0 2px 8px #ddd;
+      }
+
+      input,
+      button {
+        padding: 12px;
+        margin: 5px 0;
+        border-radius: 5px;
+      }
+
+      input {
+        width: 100%;
+        border: 1px solid #ccc;
+      }
+
+      button {
+        background: #2563eb;
+        color: white;
+        border: none;
+        cursor: pointer;
+      }
+
+      button:hover {
+        background: #1d4ed8;
+      }
+
+      .delete {
+        background: #dc2626;
+      }
+
+      .edit {
+        background: #059669;
+      }
+
+      table {
+        width: 100%;
+        border-collapse: collapse;
+      }
+
+      th,
+      td {
+        padding: 10px;
+        border: 1px solid #ddd;
+        text-align: left;
+      }
+
+      th {
+        background: #dbeafe;
+      }
+
+      .table-wrapper {
+        overflow-x: auto;
+      }
+
+      #message {
+        color: #047857;
+      }
+    </style>
+  </head>
+
+  <body>
+    <header>
+      <h1>Student Management System</h1>
+      <p>BCA 5th Semester Project</p>
+    </header>
+
+    <div class="container">
+      <div class="card">
+        <h2>Add / Update Student</h2>
+
+        <form id="studentForm">
+          <input type="text" id="name" placeholder="Student Name" required />
+
+          <input type="text" id="roll" placeholder="Roll Number" required />
+
+          <input type="email" id="email" placeholder="Email Address" required />
+
+          <input type="text" id="course" placeholder="Course" required />
+
+          <button type="submit" id="saveBtn">Add Student</button>
+
+          <button type="button" onclick="resetForm()">Cancel</button>
+        </form>
+
+        <p id="message" role="status"></p>
+      </div>
+
+      <div class="card">
+        <h2>Student Records</h2>
+
+        <input type="search" id="search" placeholder="Search by name or roll number" oninput="displayStudents()" />
+
+        <div class="table-wrapper">
+          <table>
+            <thead>
+              <tr>
+                <th>Name</th>
+                <th>Roll No.</th>
+                <th>Email</th>
+                <th>Course</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+
+            <tbody id="studentTable"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <script>
+      let students = [];
+
+      try {
+        const saved = JSON.parse(localStorage.getItem("students") || "[]");
+        students = Array.isArray(saved) ? saved : [];
+      } catch {
+        students = [];
+      }
+
+      let editingId = null;
+
+      const form = document.getElementById("studentForm");
+
+      form.addEventListener("submit", function (event) {
+        event.preventDefault();
+
+        const name = document.getElementById("name").value.trim();
+        const roll = document.getElementById("roll").value.trim();
+        const email = document.getElementById("email").value.trim();
+        const course = document.getElementById("course").value.trim();
+
+        if (!name || !roll || !email || !course) {
+          alert("Please complete all fields.");
+          return;
+        }
+
+        const duplicate = students.some((student) => student.roll.toLowerCase() === roll.toLowerCase() && student.id !== editingId);
+
+        if (duplicate) {
+          alert("Roll number already exists!");
+          return;
+        }
+
+        if (editingId !== null) {
+          const student = students.find((s) => s.id === editingId);
+
+          if (student) {
+            student.name = name;
+            student.roll = roll;
+            student.email = email;
+            student.course = course;
+          }
+        } else {
+          students.push({
+            id: crypto.randomUUID(),
+            name,
+            roll,
+            email,
+            course,
+          });
+        }
+
+        saveStudents();
+
+        document.getElementById("message").textContent = "Student record saved successfully!";
+
+        resetForm();
+        displayStudents();
+      });
+
+      function saveStudents() {
+        localStorage.setItem("students", JSON.stringify(students));
+      }
+
+      function displayStudents() {
+        const search = document.getElementById("search").value.toLowerCase();
+
+        const table = document.getElementById("studentTable");
+        table.replaceChildren();
+
+        const filtered = students.filter((student) => student.name.toLowerCase().includes(search) || student.roll.toLowerCase().includes(search));
+
+        filtered.forEach((student) => {
+          const row = document.createElement("tr");
+
+          ["name", "roll", "email", "course"].forEach((key) => {
+            const cell = document.createElement("td");
+            cell.textContent = student[key];
+            row.appendChild(cell);
+          });
+
+          const actions = document.createElement("td");
+
+          const editButton = document.createElement("button");
+          editButton.textContent = "Edit";
+          editButton.className = "edit";
+          editButton.onclick = () => editStudent(student.id);
+
+          const deleteButton = document.createElement("button");
+          deleteButton.textContent = "Delete";
+          deleteButton.className = "delete";
+          deleteButton.onclick = () => deleteStudent(student.id);
+
+          actions.append(editButton, " ", deleteButton);
+          row.appendChild(actions);
+          table.appendChild(row);
+        });
+      }
+
+      function editStudent(id) {
+        const student = students.find((s) => s.id === id);
+
+        if (!student) return;
+
+        document.getElementById("name").value = student.name;
+        document.getElementById("roll").value = student.roll;
+        document.getElementById("email").value = student.email;
+        document.getElementById("course").value = student.course;
+
+        editingId = id;
+
+        document.getElementById("saveBtn").textContent = "Update Student";
+
+        window.scrollTo({ top: 0, behavior: "smooth" });
+      }
+
+      function deleteStudent(id) {
+        if (confirm("Delete this student?")) {
+          students = students.filter((s) => s.id !== id);
+          saveStudents();
+
+          if (editingId === id) resetForm();
+
+          displayStudents();
+        }
+      }
+
+      function resetForm() {
+        form.reset();
+        editingId = null;
+
+        document.getElementById("saveBtn").textContent = "Add Student";
+      }
+
+      displayStudents();
+    </script>
+  </body>
+</html>
